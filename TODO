@@ -1,0 +1,83 @@
+# TODO — Projet IHM
+
+## Backend (Spring Boot)
+
+### [X] Feature : Moteur de tarification et validation
+- [X] Validation stricte capacité max "zones debout" (verrouillage pessimiste `@Lock(PESSIMISTIC_WRITE)`)
+- [ ] Calcul des prix (Prix de base zone + caractéristiques/options)
+
+### [ ] Feature : Gestion des Salles et Configurations
+- [ ] Endpoints CRUD pour templates de salles (Cinéma, Conférence, Concert avec zones debout/assises)
+
+### [X] Feature : Système de Réservation & Expiration
+- [X] Mécanisme de réservation temporaire (panier expire après 10 min) — `ReservationExpirationService`
+- [X] `@Scheduled` cleanup des réservations impayées
+
+### [X] Feature : Génération de Tickets & QR Code
+- [X] ZXing intégré pour QR Code unique par ticket
+- [X] QR Code généré à la validation du paiement
+
+## Mobile Flutter (ontik)
+
+### [X] Fix : payment
+- [X] États loading/success/failure gérés dans `payment_page.dart`
+- [X] Fallback si crash pendant processing
+
+### [ ] Fix : template salle (selon les types de salle)
+- [ ] UI dynamique : Debout → jauge remplissage/capacité, Assis/Mixte → grille interactive (CustomPainter ou LayoutBuilder)
+
+### [ ] Fix : selection listes imbriquees caracteristique genre evenement
+- [ ] Remplacer menus déroulants par FilterChip / Tags avec auto-complete
+
+### [ ] Feature : Gestion des réservations utilisateur
+- [ ] Historique des réservations (À venir, Passées, Annulées) avec téléchargement ticket/QR Code
+
+### [ ] Fix : bouton retour qui donne "page not found"
+
+## IHM / UX & Wizard (Événementiel)
+
+### [X] Optimisation du Wizard multi-étapes (5 parties)
+- [X] Étape 1-2 : Validations cohérence temps réel
+- [X] Étape 3-4 : Sauvegarde brouillon
+- [X] Étape 5 : Résumé complet structuré
+
+### [ ] Gestion des états vides et de chargement (Error & Empty States)
+- [ ] Shimmers/Squelettes de chargement
+
+## Tests
+
+### [X] Backend : test unitaire service EvenementService (5 tests)
+- [X] Création avec caractéristiques
+- [X] Validation champs obligatoires
+- [X] TypeAgencement debout
+- [X] Organisateur manquant
+- [X] Suppression
+
+### [X] Backend : test unitaire TicketService (6 tests)
+- [X] Création ticket zone debout (incrémentation compteur)
+- [X] Code dupliqué
+- [X] Événement passé
+- [X] Événement annulé
+- [X] Validation ticket zone debout
+- [X] QR code zone debout
+- [X] getById not found
+
+### [ ] Backend : test d'intégration flux complet debout
+- [ ] Scénario : Création événement → Réservation place → Paiement → Validation ticket
+
+### [ ] Frontend : tester le rendu du wizard avec différentes catégories
+- [ ] Réactivité layout (Smartphone vs Tablette)
+- [ ] Comportement listes imbriquées avec grands volumes
+
+## Sécurité & Nettoyage local
+
+### [X] Sécurité : Authentification & Autorisations
+- [X] Spring Security avec JWT (déjà configuré)
+- [X] Routes sécurisées Admins/Organisateurs/Clients
+
+### [X] Ajouter un .gitignore à la racine
+- [X] Exclure .env, target/, .dart_tool/, ios/.symlinks/, etc.
+
+### [X] Nettoyer les fichiers inutilisés
+- [X] Supprimer chat.json
+- [X] db.json = schéma DB de référence (conservé)

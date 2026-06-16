@@ -6,6 +6,7 @@ import com.ihm.schema.ReservationDTO;
 import com.ihm.schema.ReservationDTO.PurchaseRequest.PurchaseTicketItem;
 import com.ihm.repository.*;
 import com.ihm.model.*;
+import com.ihm.model.ZoneStanding;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,11 @@ public class ReservationService {
     private final PlaceRepository placeRepository;
     private final EvenementRepository evenementRepository;
     private final EvenementPlaceConfigurationRepository configRepository;
+    private final PaiementTransactionRepository paiementTransactionRepository;
+    private final StandingZoneService standingZoneService;
+    private final ZoneStandingRepository zoneStandingRepository;
+    private final TicketService ticketService;
+    private final NotificationService notificationService;
 
     public ReservationService(ReservationRepository reservationRepository,
                               ClientRepository clientRepository,
@@ -43,7 +49,12 @@ public class ReservationService {
                               ConcernerRepository concernerRepository,
                               PlaceRepository placeRepository,
                               EvenementRepository evenementRepository,
-                              EvenementPlaceConfigurationRepository configRepository) {
+                              EvenementPlaceConfigurationRepository configRepository,
+                              PaiementTransactionRepository paiementTransactionRepository,
+                              StandingZoneService standingZoneService,
+                              ZoneStandingRepository zoneStandingRepository,
+                              TicketService ticketService,
+                              NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.clientRepository = clientRepository;
         this.ticketRepository = ticketRepository;
@@ -53,6 +64,11 @@ public class ReservationService {
         this.placeRepository = placeRepository;
         this.evenementRepository = evenementRepository;
         this.configRepository = configRepository;
+        this.paiementTransactionRepository = paiementTransactionRepository;
+        this.standingZoneService = standingZoneService;
+        this.zoneStandingRepository = zoneStandingRepository;
+        this.ticketService = ticketService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -169,9 +185,32 @@ public class ReservationService {
         Reservation reservation = reservationRepository.findByIdReservation(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation", "idReservation", id));
 
+        // Check if reservation has a payment and if cancellation is allowed on the event day
+        if (paiementRepository.existsByReservation_IdReservation(id)) {
+            LocalDate dateEvenement = null;
+            List<CorrespondA> correspondances = correspondARepository.findByReservation_IdReservation(id);
+            for (CorrespondA ca : correspondances) {
+                List<Concerner> concerners = concernerRepository.findByTicket_CodeTicket(ca.getTicket().getCodeTicket());
+                for (Concerner c : concerners) {
+                    dateEvenement = c.getEvenement().getDateEvenement();
+                    break;
+                }
+                if (dateEvenement != null) break;
+            }
+            
+            // Cannot cancel on the day of the event
+            if (dateEvenement != null && dateEvenement.equals(LocalDate.now())) {
+                throw new BadRequestException("Cannot cancel a reservation on the day of the event. Please contact the organizer.");
+            }
+        }
+
         List<CorrespondA> correspondances = correspondARepository.findByReservation_IdReservation(id);
         for (CorrespondA ca : correspondances) {
-            List<Concerner> concerners = concernerRepository.findByTicket_CodeTicket(ca.getTicket().getCodeTicket());
+            Ticket t = ca.getTicket();
+            if (t.getZoneStanding() != null) {
+                standingZoneService.decrementReservation(t.getZoneStanding().getIdZone());
+            }
+            List<Concerner> concerners = concernerRepository.findByTicket_CodeTicket(t.getCodeTicket());
             for (Concerner c : concerners) {
                 EvenementPlaceConfiguration config = configRepository
                         .findByEvenement_IdEvenementAndPlace_NumeroPlace(
@@ -186,7 +225,21 @@ public class ReservationService {
 
         correspondances.forEach(correspondARepository::delete);
 
-        paiementRepository.findByReservation_IdReservation(id).ifPresent(paiementRepository::delete);
+        // Mark payment as cancelled if exists
+        paiementRepository.findByReservation_IdReservation(id).ifPresent(paiement -> {
+            paiementTransactionRepository.findByPaiement_IdPaiement(paiement.getIdPaiement()).ifPresent(transaction -> {
+                transaction.setStatut("ANNULE");
+                paiementTransactionRepository.save(transaction);
+            });
+        });
+
+        notificationService.create(
+                reservation.getClient().getCodeUtilisateur(),
+                "Réservation annulée",
+                "Votre réservation #" + id + " a été annulée.",
+                "RESERVATION_CANCELLED",
+                String.valueOf(id)
+        );
 
         reservationRepository.delete(reservation);
         log.info("Reservation cancelled: id={}", id);
@@ -239,6 +292,14 @@ public class ReservationService {
             Ticket ticket = new Ticket();
             ticket.setCodeTicket(item.getCodeTicket());
             ticket.setPrix(item.getPrix() != null ? item.getPrix() : BigDecimal.ZERO);
+
+            if (item.getIdZone() != null) {
+                ZoneStanding zone = zoneStandingRepository.findById(item.getIdZone())
+                        .orElseThrow(() -> new ResourceNotFoundException("ZoneStanding", "idZone", item.getIdZone()));
+                standingZoneService.incrementReservation(item.getIdZone());
+                ticket.setZoneStanding(zone);
+            }
+
             Ticket saved = ticketRepository.save(ticket);
             tickets.add(saved);
 
@@ -290,6 +351,14 @@ public class ReservationService {
         paiement.setReservation(savedReservation);
         paiementRepository.save(paiement);
 
+        notificationService.create(
+                request.getCodeClient(),
+                "Réservation confirmée",
+                "Votre réservation #" + savedReservation.getIdReservation() + " pour " + tickets.size() + " ticket(s) a été confirmée.",
+                "RESERVATION_CONFIRMED",
+                String.valueOf(savedReservation.getIdReservation())
+        );
+
         log.info("Purchase completed: reservation id={}, {} tickets, montant={}",
                 savedReservation.getIdReservation(), tickets.size(), montant);
 
@@ -308,6 +377,9 @@ public class ReservationService {
         dto.setCodeClient(reservation.getClient().getCodeUtilisateur());
         dto.setCodeTickets(reservation.getCorrespondances().stream()
                 .map(c -> c.getTicket().getCodeTicket())
+                .collect(Collectors.toList()));
+        dto.setTickets(reservation.getCorrespondances().stream()
+                .map(c -> ticketService.toDTO(c.getTicket()))
                 .collect(Collectors.toList()));
         return dto;
     }

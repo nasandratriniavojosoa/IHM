@@ -5,11 +5,13 @@ class Endpoints {
   static const register = '$base/auth/register';
   static const firstLogin = '$base/auth/first-login-update';
   static const changePassword = '$base/auth/change-password';
+  static const updateVille = '$base/auth/ville';
 
   static const events = '$base/evenements';
   static String eventById(int id) => '$base/evenements/$id';
   static String eventValidate(int id) => '$base/evenements/$id/validate';
   static String eventAvailablePlaces(int id) => '$base/evenements/$id/places/available';
+  static String eventStandingZones(int id) => '$base/evenements/$id/zones';
   static String eventImage(int id) => '$base/evenements/$id/image';
 
   static const places = '$base/places';
@@ -18,18 +20,22 @@ class Endpoints {
   static const reservations = '$base/reservations';
   static String reservationById(int id) => '$base/reservations/$id';
 
+  static const paiements = '$base/paiements';
   static const payments = '$base/achat';
 
   static const tickets = '$base/tickets';
   static String ticketByCode(String code) => '$base/tickets/$code';
   static const ticketValidate = '$base/tickets/validate';
 
+  static const utilisateurs = '$base/utilisateurs';
   static const users = '$base/admin/users';
   static const usersAuditLog = '$base/admin/users/audit-log';
   static const usersResetPassword = '$base/admin/users/reset-password';
+  static String auditLogUndo(int id) => '$base/admin/audit-log/$id/undo';
   static const categories = '$base/categories';
   static const lieux = '$base/lieux';
   static const salles = '$base/salles';
+  static const caracteristiques = '$base/caracteristiques';
 
   static const dashboard = '$base/admin/dashboard';
   static String organizerDashboard(String code) => '$base/organisateurs/$code/dashboard';
@@ -48,4 +54,35 @@ class Endpoints {
   static String organizerEventTypePricing(int eventId) => '$base/organisateur/evenements/$eventId/places/type/pricing';
   static String organizerEventAssignType(int eventId) => '$base/organisateur/evenements/$eventId/places/assign-type';
   static String organizerEventPlaceConfig(int eventId, String numeroPlace) => '$base/organisateur/evenements/$eventId/places/config/$numeroPlace';
+
+  // À AJOUTER dans le fichier endpoints.dart existant
+
+// NOUVEAUX ENDPOINTS pour les réductions
+  static const reductions = '$base/reductions';
+  static String reductionById(int id) => '$base/reductions/$id';
+  static String verifierCodePromo(String code, int idEvenement) => '$base/reductions/verifier?code=$code&idEvenement=$idEvenement';
+
+// NOUVEAUX ENDPOINTS pour les films
+  static const films = '$base/films';
+  static const filmsAVenir = '$base/films/a-venir';
+  static String filmById(int id) => '$base/films/$id';
+  static String filmByEvenement(int idEvenement) => '$base/films/evenement/$idEvenement';
+  static String seancesByFilm(int idFilm) => '$base/films/$idFilm/seances';
+
+// NOUVEAU endpoint pour paiement avec réduction
+  static const paymentProcessWithReduction = '$base/paiements/process-with-reduction';
+
+// NOUVEAU endpoint pour remboursement
+  static String rembourserReservation(int idReservation, String codeClient, bool isAnnulationEvenement) =>
+      '$base/paiements/rembourser/$idReservation?codeClient=$codeClient&isAnnulationEvenement=$isAnnulationEvenement';
+
+// NOUVEAU endpoint pour vérifier transaction mobile
+  static String verifierTransaction(String reference, String typePaiement) =>
+      '$base/paiements/transaction/verifier?reference=$reference&typePaiement=$typePaiement';
+
+// NOUVEAU endpoint pour événements cinéma
+  static const cinemaEvents = '$base/evenements/cinema';
+
+  static const notifications = '$base/notifications';
+  static const wsUrl = 'ws://192.168.50.1:8081/ws';
 }
